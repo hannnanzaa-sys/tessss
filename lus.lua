@@ -15,7 +15,7 @@ local PG = LP:WaitForChild("PlayerGui")
 
 local GUI_NAME = "HanxSkillCheck_TestGui"
 local GUI_NAMES = { "SkillCheckPromptGui", "SkillCheckPromptGui-con" }
-local ACTION_BTN = "Survivor-mob.Controls.action"
+local ACTION_PATHS = { "Survivor.Controls.action", "Survivor-mob.Controls.action" }
 local TOUCH_ID = 8822
 local MODES = { "Legit", "Normal", "Instant" }
 
@@ -123,16 +123,26 @@ local function pressSpace()
 	end)
 end
 
-local function touchAction()
-	local cur = PG
-	for seg in string.gmatch(ACTION_BTN .. ".check", "[^%.]+") do
-		cur = cur and cur:FindFirstChild(seg)
+local function findAction()
+	for _, path in ipairs(ACTION_PATHS) do
+		local cur = PG
+		for seg in string.gmatch(path, "[^%.]+") do
+			cur = cur and cur:FindFirstChild(seg)
+		end
+		if cur and cur:IsA("GuiObject") then
+			return cur
+		end
 	end
-	if not (cur and cur:IsA("GuiObject")) then
-		pushLog("touch: " .. ACTION_BTN .. ".check ga ada")
+	return nil
+end
+
+local function touchAction()
+	local btnObj = findAction()
+	if not btnObj then
+		pushLog("touch: tombol action ga ada")
 		return false
 	end
-	local p, sz = cur.AbsolutePosition, cur.AbsoluteSize
+	local p, sz = btnObj.AbsolutePosition, btnObj.AbsoluteSize
 	local i = GuiService:GetGuiInset()
 	local cx, cy = p.X + sz.X / 2 + i.X, p.Y + sz.Y / 2 + i.Y
 	pcall(function()
@@ -144,9 +154,7 @@ local function touchAction()
 end
 
 local function getActionButton()
-	local sm = PG:FindFirstChild("Survivor-mob")
-	local ctrl = sm and sm:FindFirstChild("Controls")
-	return ctrl and ctrl:FindFirstChild("action")
+	return findAction()
 end
 
 local function click()
@@ -385,7 +393,7 @@ local function btn(parent, pos, size, text, color)
 	return b
 end
 
-local title = label(panel, UDim2.fromOffset(14, 8), UDim2.new(1, -60, 0, 28), "SKILL CHECK TEST v4", Enum.Font.GothamBold, 14, C.text)
+local title = label(panel, UDim2.fromOffset(14, 8), UDim2.new(1, -60, 0, 28), "SKILL CHECK TEST v5", Enum.Font.GothamBold, 14, C.text)
 local closeBtn = btn(panel, UDim2.new(1, -38, 0, 10), UDim2.fromOffset(28, 22), "X", Color3.fromRGB(90, 30, 40))
 
 do
@@ -576,7 +584,7 @@ closeBtn.MouseButton1Click:Connect(function()
 end)
 
 refreshButtons()
-pushLog("panel v4 siap")
+pushLog("panel v5 siap")
 
 local alive = true
 gui.Destroying:Connect(function() alive = false end)
@@ -601,4 +609,4 @@ RunService.Heartbeat:Connect(function(dt)
 	logBox.Text = table.concat(logLines, "\n")
 end)
 
-print("[SKILLCHECK TEST v4] panel siap.")
+print("[SKILLCHECK TEST v5] panel siap.")
