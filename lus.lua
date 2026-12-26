@@ -385,7 +385,7 @@ local function btn(parent, pos, size, text, color)
 	return b
 end
 
-local title = label(panel, UDim2.fromOffset(14, 8), UDim2.new(1, -60, 0, 28), "SKILL CHECK TEST", Enum.Font.GothamBold, 14, C.text)
+local title = label(panel, UDim2.fromOffset(14, 8), UDim2.new(1, -60, 0, 28), "SKILL CHECK TEST v4", Enum.Font.GothamBold, 14, C.text)
 local closeBtn = btn(panel, UDim2.new(1, -38, 0, 10), UDim2.fromOffset(28, 22), "X", Color3.fromRGB(90, 30, 40))
 
 do
@@ -576,7 +576,7 @@ closeBtn.MouseButton1Click:Connect(function()
 end)
 
 refreshButtons()
-pushLog("panel siap")
+pushLog("panel v4 siap")
 
 local alive = true
 gui.Destroying:Connect(function() alive = false end)
@@ -601,4 +601,4 @@ RunService.Heartbeat:Connect(function(dt)
 	logBox.Text = table.concat(logLines, "\n")
 end)
 
-print("[SKILLCHECK TEST] panel siap.")
+print("[SKILLCHECK TEST v4] panel siap.")
