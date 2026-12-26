@@ -9,16 +9,16 @@ local UIS = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local VIM = game:GetService("VirtualInputManager")
 local CoreGui = game:GetService("CoreGui")
- 
+
 local LP = Players.LocalPlayer
 local PG = LP:WaitForChild("PlayerGui")
- 
+
 local GUI_NAME = "HanxSkillCheck_TestGui"
 local GUI_NAMES = { "SkillCheckPromptGui", "SkillCheckPromptGui-con" }
 local ACTION_BTN = "Survivor-mob.Controls.action"
 local TOUCH_ID = 8822
 local MODES = { "Legit", "Normal", "Instant" }
- 
+
 local CFG = {
 	Enabled = false,
 	Mode = "Legit",
@@ -26,7 +26,7 @@ local CFG = {
 	Half = 7,          -- setengah lebar zona putih (derajat)
 	TriggerDelay = 0.035,
 }
- 
+
 local ST = {
 	Busy = false,
 	PrevRot = nil,
@@ -41,13 +41,13 @@ local ST = {
 	GoalRot = nil,
 	CheckState = "none",
 }
- 
+
 local logLines = {}
 local function pushLog(msg)
 	table.insert(logLines, 1, os.date("%H:%M:%S") .. "  " .. msg)
 	while #logLines > 5 do table.remove(logLines) end
 end
- 
+
 -- tangkap semua output console (print/warn/error) supaya ikut tersalin
 local LogService = game:GetService("LogService")
 local consoleLines = {}
@@ -56,18 +56,18 @@ LogService.MessageOut:Connect(function(msg, msgType)
 	table.insert(consoleLines, os.date("%H:%M:%S") .. " [" .. tname .. "] " .. tostring(msg))
 	while #consoleLines > 40 do table.remove(consoleLines, 1) end
 end)
- 
+
 local function wrap(x)
 	return ((x + 180) % 360) - 180
 end
- 
+
 local function inArc(x, a, b)
 	if a > b then
 		return x >= a or x <= b
 	end
 	return x >= a and x <= b
 end
- 
+
 -- true kalau jarum menyeberang target di frame ini (dengan step < 120 derajat)
 local function crossed(prev, cur, target)
 	local step = wrap(cur - prev)
@@ -78,7 +78,7 @@ local function crossed(prev, cur, target)
 	end
 	return d <= 0 and d >= step
 end
- 
+
 local function getRoot()
 	local root = ST.rootCache
 	if root and root.Parent then return root end
@@ -95,7 +95,7 @@ local function getRoot()
 	end
 	return nil
 end
- 
+
 local function getCheck()
 	local root = getRoot()
 	if not root or root.Enabled == false then return nil end
@@ -103,7 +103,7 @@ local function getCheck()
 	if chk and chk.Visible then return chk end
 	return nil
 end
- 
+
 -- prompt trap punya frame sendiri; panel ini tidak menyentuhnya
 local function isTrapCheck(chk)
 	local tp = chk:FindFirstChild("TrapPerfect", true)
@@ -112,7 +112,7 @@ local function isTrapCheck(chk)
 	if tg and tg:IsA("GuiObject") and tg.Visible then return true end
 	return false
 end
- 
+
 local function pressSpace()
 	task.spawn(function()
 		pcall(function()
@@ -122,13 +122,16 @@ local function pressSpace()
 		end)
 	end)
 end
- 
+
 local function touchAction()
 	local cur = PG
 	for seg in string.gmatch(ACTION_BTN .. ".check", "[^%.]+") do
 		cur = cur and cur:FindFirstChild(seg)
 	end
-	if not (cur and cur:IsA("GuiObject")) then return false end
+	if not (cur and cur:IsA("GuiObject")) then
+		pushLog("touch: " .. ACTION_BTN .. ".check ga ada")
+		return false
+	end
 	local p, sz = cur.AbsolutePosition, cur.AbsoluteSize
 	local i = GuiService:GetGuiInset()
 	local cx, cy = p.X + sz.X / 2 + i.X, p.Y + sz.Y / 2 + i.Y
@@ -139,21 +142,27 @@ local function touchAction()
 	end)
 	return true
 end
- 
-local function click()
-	if UIS.TouchEnabled then
-		touchAction()
-	else
-		pressSpace()
-	end
-end
- 
+
 local function getActionButton()
 	local sm = PG:FindFirstChild("Survivor-mob")
 	local ctrl = sm and sm:FindFirstChild("Controls")
 	return ctrl and ctrl:FindFirstChild("action")
 end
- 
+
+local function click()
+	if UIS.TouchEnabled then
+		if not touchAction() then
+			local action = getActionButton()
+			if action and typeof(firesignal) == "function" then
+				pcall(firesignal, action.MouseButton1Down)
+			end
+			pressSpace()
+		end
+	else
+		pressSpace()
+	end
+end
+
 local function fireInstant(line, snapRot)
 	local now = os.clock()
 	if now - ST.LastTrigger < CFG.TriggerDelay then return false end
@@ -170,7 +179,7 @@ local function fireInstant(line, snapRot)
 	pressSpace()
 	return true
 end
- 
+
 local function trigger(label)
 	ST.Busy = true
 	ST.Count = ST.Count + 1
@@ -181,7 +190,7 @@ local function trigger(label)
 		ST.Busy = false
 	end)
 end
- 
+
 -- ===== loop utama =====
 RunService.RenderStepped:Connect(function(dt)
 	pcall(function()
@@ -201,30 +210,30 @@ RunService.RenderStepped:Connect(function(dt)
 			ST.CheckState = "trap (dilewati)"
 			return
 		end
- 
+
 		local line = chk:FindFirstChild("Line", true)
 		local goal = chk:FindFirstChild("Goal", true)
 		if not line or not goal then
 			ST.CheckState = "Line/Goal ga ketemu"
 			return
 		end
- 
+
 		local lr = line.Rotation % 360
 		local gr = goal.Rotation % 360
 		local center = (gr + CFG.Center) % 360
 		local sR = (gr + CFG.Center - CFG.Half) % 360
 		local eR = (gr + CFG.Center + CFG.Half) % 360
- 
+
 		ST.LineRot = line.Rotation
 		ST.GoalRot = goal.Rotation
 		ST.InZone = inArc(lr, sR, eR)
 		ST.CheckState = ST.InZone and "IN ZONE" or "di luar zona"
- 
+
 		if not CFG.Enabled then
 			ST.PrevRot = lr
 			return
 		end
- 
+
 		if CFG.Mode == "Instant" then
 			if ST.InstantPrompt ~= chk then
 				ST.InstantPrompt = chk
@@ -251,11 +260,11 @@ RunService.RenderStepped:Connect(function(dt)
 			end)
 			return
 		end
- 
+
 		local prev = ST.PrevRot
 		ST.PrevRot = lr
 		if ST.Busy then return end
- 
+
 		if CFG.Mode == "Legit" then
 			local hit = inArc(lr, sR, eR)
 			if not hit and prev and dt and dt > 0 then
@@ -280,7 +289,7 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 	end)
 end)
- 
+
 -- ===== GUI =====
 local C = {
 	bg = Color3.fromRGB(16, 14, 30),
@@ -294,7 +303,7 @@ local C = {
 	btn = Color3.fromRGB(52, 47, 88),
 	dark = Color3.fromRGB(14, 12, 28),
 }
- 
+
 local function getContainer()
 	local okH, h = pcall(function()
 		if type(gethui) == "function" then return gethui() end
@@ -302,7 +311,7 @@ local function getContainer()
 	if okH and h then return h end
 	return CoreGui
 end
- 
+
 local container = getContainer()
 for _, c in ipairs({ container, PG }) do
 	pcall(function()
@@ -310,7 +319,7 @@ for _, c in ipairs({ container, PG }) do
 		if old then old:Destroy() end
 	end)
 end
- 
+
 local gui = Instance.new("ScreenGui")
 gui.Name = GUI_NAME
 gui.ResetOnSpawn = false
@@ -319,7 +328,7 @@ gui.IgnoreGuiInset = true
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 local okP = pcall(function() gui.Parent = container end)
 if not okP or not gui.Parent then gui.Parent = PG end
- 
+
 local PANEL_W, PANEL_H = 300, 452
 local panel = Instance.new("Frame")
 panel.Size = UDim2.fromOffset(PANEL_W, PANEL_H)
@@ -345,7 +354,7 @@ if workspace.CurrentCamera then
 end
 local pc = Instance.new("UICorner"); pc.CornerRadius = UDim.new(0, 16); pc.Parent = panel
 local ps = Instance.new("UIStroke"); ps.Color = C.stroke; ps.Transparency = 0.35; ps.Parent = panel
- 
+
 local function label(parent, pos, size, text, font, textSize, color)
 	local l = Instance.new("TextLabel")
 	l.Position = pos
@@ -360,7 +369,7 @@ local function label(parent, pos, size, text, font, textSize, color)
 	l.Parent = parent
 	return l
 end
- 
+
 local function btn(parent, pos, size, text, color)
 	local b = Instance.new("TextButton")
 	b.Position = pos
@@ -375,10 +384,10 @@ local function btn(parent, pos, size, text, color)
 	local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, 8); c.Parent = b
 	return b
 end
- 
+
 local title = label(panel, UDim2.fromOffset(14, 8), UDim2.new(1, -60, 0, 28), "SKILL CHECK TEST", Enum.Font.GothamBold, 14, C.text)
 local closeBtn = btn(panel, UDim2.new(1, -38, 0, 10), UDim2.fromOffset(28, 22), "X", Color3.fromRGB(90, 30, 40))
- 
+
 do
 	local dragging, dragStart, startPos = false, nil, nil
 	title.InputBegan:Connect(function(input)
@@ -401,19 +410,19 @@ do
 	end)
 	gui.Destroying:Connect(function() mc:Disconnect(); ec:Disconnect() end)
 end
- 
+
 -- baris kontrol
 local enableBtn = btn(panel, UDim2.fromOffset(14, 44), UDim2.new(1, -28, 0, 30), "AUTO: OFF", C.btn)
 local modeBtn = btn(panel, UDim2.fromOffset(14, 80), UDim2.new(1, -28, 0, 30), "MODE: Legit", C.btn)
- 
+
 local centerRow = label(panel, UDim2.fromOffset(14, 120), UDim2.new(1, -110, 0, 22), "", Enum.Font.GothamMedium, 11, C.text)
 local centerMinus = btn(panel, UDim2.new(1, -78, 0, 120), UDim2.fromOffset(28, 22), "-", nil)
 local centerPlus = btn(panel, UDim2.new(1, -44, 0, 120), UDim2.fromOffset(28, 22), "+", nil)
- 
+
 local halfRow = label(panel, UDim2.fromOffset(14, 148), UDim2.new(1, -110, 0, 22), "", Enum.Font.GothamMedium, 11, C.text)
 local halfMinus = btn(panel, UDim2.new(1, -78, 0, 148), UDim2.fromOffset(28, 22), "-", nil)
 local halfPlus = btn(panel, UDim2.new(1, -44, 0, 148), UDim2.fromOffset(28, 22), "+", nil)
- 
+
 -- readout
 local readCard = Instance.new("Frame")
 readCard.Position = UDim2.fromOffset(12, 182)
@@ -422,20 +431,20 @@ readCard.BackgroundColor3 = C.card
 readCard.BorderSizePixel = 0
 readCard.Parent = panel
 local rc = Instance.new("UICorner"); rc.CornerRadius = UDim.new(0, 12); rc.Parent = readCard
- 
+
 local stateLbl = label(readCard, UDim2.fromOffset(12, 8), UDim2.new(1, -24, 0, 18), "", Enum.Font.GothamBold, 12, C.text)
 local lineLbl = label(readCard, UDim2.fromOffset(12, 30), UDim2.new(1, -24, 0, 16), "", Enum.Font.Code, 11, C.muted)
 local goalLbl = label(readCard, UDim2.fromOffset(12, 48), UDim2.new(1, -24, 0, 16), "", Enum.Font.Code, 11, C.muted)
 local zoneLbl = label(readCard, UDim2.fromOffset(12, 66), UDim2.new(1, -24, 0, 16), "", Enum.Font.Code, 11, C.muted)
 local countLbl = label(readCard, UDim2.fromOffset(12, 86), UDim2.new(1, -24, 0, 16), "", Enum.Font.Code, 11, C.muted)
- 
+
 local logBox = label(panel, UDim2.fromOffset(14, 302), UDim2.new(1, -28, 0, 74), "", Enum.Font.Code, 10, C.muted)
 logBox.TextYAlignment = Enum.TextYAlignment.Top
- 
+
 local dumpBtn = btn(panel, UDim2.fromOffset(14, 384), UDim2.fromOffset(130, 24), "SALIN DATA", nil)
 local resetBtn = btn(panel, UDim2.fromOffset(152, 384), UDim2.fromOffset(134, 24), "RESET HITUNG", nil)
 local tapBtn = btn(panel, UDim2.fromOffset(14, 416), UDim2.new(1, -28, 0, 24), "TEST TAP (cek input, tanpa zona)", Color3.fromRGB(70, 90, 140))
- 
+
 -- kotak teks data: bisa ditekan lama lalu disalin di HP
 local copyFrame = Instance.new("Frame")
 copyFrame.Size = UDim2.new(1, -16, 1, -16)
@@ -467,7 +476,7 @@ copyBox.TextColor3 = C.text
 copyBox.Text = ""
 copyBox.ZIndex = 6
 copyBox.Parent = copyFrame
- 
+
 local function refreshButtons()
 	enableBtn.Text = CFG.Enabled and "AUTO: ON" or "AUTO: OFF"
 	enableBtn.BackgroundColor3 = CFG.Enabled and Color3.fromRGB(70, 120, 90) or C.btn
@@ -475,7 +484,7 @@ local function refreshButtons()
 	centerRow.Text = string.format("Center: %d", CFG.Center)
 	halfRow.Text = string.format("Half: %d", CFG.Half)
 end
- 
+
 enableBtn.MouseButton1Click:Connect(function()
 	CFG.Enabled = not CFG.Enabled
 	ST.PrevRot = nil
@@ -483,7 +492,7 @@ enableBtn.MouseButton1Click:Connect(function()
 	pushLog("auto " .. (CFG.Enabled and "ON" or "OFF"))
 	refreshButtons()
 end)
- 
+
 modeBtn.MouseButton1Click:Connect(function()
 	local idx = 1
 	for i, m in ipairs(MODES) do
@@ -496,22 +505,22 @@ modeBtn.MouseButton1Click:Connect(function()
 	pushLog("mode " .. CFG.Mode)
 	refreshButtons()
 end)
- 
+
 centerMinus.MouseButton1Click:Connect(function() CFG.Center = (CFG.Center - 1) % 360; refreshButtons() end)
 centerPlus.MouseButton1Click:Connect(function() CFG.Center = (CFG.Center + 1) % 360; refreshButtons() end)
 halfMinus.MouseButton1Click:Connect(function() CFG.Half = math.max(1, CFG.Half - 1); refreshButtons() end)
 halfPlus.MouseButton1Click:Connect(function() CFG.Half = math.min(30, CFG.Half + 1); refreshButtons() end)
- 
+
 tapBtn.MouseButton1Click:Connect(function()
 	pushLog("test tap dikirim")
 	click()
 end)
- 
+
 resetBtn.MouseButton1Click:Connect(function()
 	ST.Count = 0
 	pushLog("hitung direset")
 end)
- 
+
 local function buildDump()
 	local out = {}
 	local function add(x) table.insert(out, x) end
@@ -530,13 +539,23 @@ local function buildDump()
 			end
 		end
 	end
+	add("GUI CANDIDATES:")
+	local n = 0
+	for _, d in ipairs(PG:GetDescendants()) do
+		if n >= 30 then break end
+		local low = string.lower(d.Name)
+		if d:IsA("GuiObject") and (string.find(low, "action") or string.find(low, "check") or string.find(low, "mob") or string.find(low, "control")) then
+			n = n + 1
+			add(d:GetFullName() .. " | vis=" .. tostring(d.Visible) .. " | cls=" .. d.ClassName)
+		end
+	end
 	add("LOG:")
 	for _, l in ipairs(logLines) do add(l) end
 	add("CONSOLE:")
 	for _, l in ipairs(consoleLines) do add(l) end
 	return table.concat(out, "\n")
 end
- 
+
 dumpBtn.MouseButton1Click:Connect(function()
 	local text = buildDump()
 	copyBox.Text = text
@@ -547,21 +566,21 @@ dumpBtn.MouseButton1Click:Connect(function()
 	end
 	pushLog("data siap disalin")
 end)
- 
+
 copyClose.MouseButton1Click:Connect(function()
 	copyFrame.Visible = false
 end)
- 
+
 closeBtn.MouseButton1Click:Connect(function()
 	gui:Destroy()
 end)
- 
+
 refreshButtons()
 pushLog("panel siap")
- 
+
 local alive = true
 gui.Destroying:Connect(function() alive = false end)
- 
+
 local acc = 0
 RunService.Heartbeat:Connect(function(dt)
 	if not alive or not gui.Parent then return end
@@ -581,6 +600,5 @@ RunService.Heartbeat:Connect(function(dt)
 	countLbl.Text = string.format("Tembakan: %d | auto %s", ST.Count, CFG.Enabled and "ON" or "OFF")
 	logBox.Text = table.concat(logLines, "\n")
 end)
- 
+
 print("[SKILLCHECK TEST] panel siap.")
- 
