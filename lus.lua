@@ -158,17 +158,7 @@ local function getActionButton()
 end
 
 local function click()
-	if UIS.TouchEnabled then
-		if not touchAction() then
-			local action = getActionButton()
-			if action and typeof(firesignal) == "function" then
-				pcall(firesignal, action.MouseButton1Down)
-			end
-			pressSpace()
-		end
-	else
-		pressSpace()
-	end
+	pressSpace()
 end
 
 local function fireInstant(line, snapRot)
@@ -393,7 +383,7 @@ local function btn(parent, pos, size, text, color)
 	return b
 end
 
-local title = label(panel, UDim2.fromOffset(14, 8), UDim2.new(1, -60, 0, 28), "SKILL CHECK TEST v5", Enum.Font.GothamBold, 14, C.text)
+local title = label(panel, UDim2.fromOffset(14, 8), UDim2.new(1, -60, 0, 28), "SKILL CHECK TEST v6", Enum.Font.GothamBold, 14, C.text)
 local closeBtn = btn(panel, UDim2.new(1, -38, 0, 10), UDim2.fromOffset(28, 22), "X", Color3.fromRGB(90, 30, 40))
 
 do
@@ -584,7 +574,7 @@ closeBtn.MouseButton1Click:Connect(function()
 end)
 
 refreshButtons()
-pushLog("panel v5 siap")
+pushLog("panel v6 siap")
 
 local alive = true
 gui.Destroying:Connect(function() alive = false end)
@@ -609,4 +599,4 @@ RunService.Heartbeat:Connect(function(dt)
 	logBox.Text = table.concat(logLines, "\n")
 end)
 
-print("[SKILLCHECK TEST v5] panel siap.")
+print("[SKILLCHECK TEST v6] panel siap.")
