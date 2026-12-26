@@ -189,6 +189,40 @@ local function trigger(label)
 	end)
 end
 
+-- hook FireServer untuk mode Instant (dari hub): fail diblok, hasil dipaksa sukses
+local instantHooked = false
+local function installInstantHook()
+	if instantHooked then return end
+	if type(hookmetamethod) ~= "function" or type(getnamecallmethod) ~= "function" or type(newcclosure) ~= "function" then return end
+	instantHooked = true
+	pcall(function()
+		local oldNamecall
+		oldNamecall = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
+			local method = getnamecallmethod()
+			if method == "FireServer" and not (type(checkcaller) == "function" and checkcaller()) and CFG.Enabled and CFG.Mode == "Instant" then
+				local okN, rName = pcall(function() return self.Name end)
+				if okN then
+					if rName == "SkillCheckFailEvent" then
+						local parent = self.Parent
+						local valid = parent and (parent:FindFirstChild("Skillcheckvalidated") or parent:FindFirstChild("SkillCheckResultEvent"))
+						if valid then
+							if setnamecallmethod then pcall(setnamecallmethod, method) end
+							return oldNamecall(valid, true)
+						end
+						return nil
+					elseif rName == "SkillCheckResultEvent" or rName == "Skillcheckvalidated" then
+						local args = { ... }
+						args[1] = true
+						if setnamecallmethod then pcall(setnamecallmethod, method) end
+						return oldNamecall(self, table.unpack(args))
+					end
+				end
+			end
+			return oldNamecall(self, ...)
+		end))
+	end)
+end
+
 -- ===== loop utama =====
 RunService.RenderStepped:Connect(function(dt)
 	pcall(function()
@@ -233,6 +267,7 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 
 		if CFG.Mode == "Instant" then
+			installInstantHook()
 			if ST.InstantPrompt ~= chk then
 				ST.InstantPrompt = chk
 				ST.InstantFired = false
@@ -383,7 +418,7 @@ local function btn(parent, pos, size, text, color)
 	return b
 end
 
-local title = label(panel, UDim2.fromOffset(14, 8), UDim2.new(1, -60, 0, 28), "SKILL CHECK TEST v6", Enum.Font.GothamBold, 14, C.text)
+local title = label(panel, UDim2.fromOffset(14, 8), UDim2.new(1, -60, 0, 28), "SKILL CHECK TEST v7", Enum.Font.GothamBold, 14, C.text)
 local closeBtn = btn(panel, UDim2.new(1, -38, 0, 10), UDim2.fromOffset(28, 22), "X", Color3.fromRGB(90, 30, 40))
 
 do
@@ -574,7 +609,7 @@ closeBtn.MouseButton1Click:Connect(function()
 end)
 
 refreshButtons()
-pushLog("panel v6 siap")
+pushLog("panel v7 siap")
 
 local alive = true
 gui.Destroying:Connect(function() alive = false end)
@@ -599,4 +634,4 @@ RunService.Heartbeat:Connect(function(dt)
 	logBox.Text = table.concat(logLines, "\n")
 end)
 
-print("[SKILLCHECK TEST v6] panel siap.")
+print("[SKILLCHECK TEST v7] panel siap.")
